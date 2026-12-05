@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Council Arena — Gemini • Claude • GPT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar for Saved Conversations -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>💬 المحادثات المحفوظة</span>
+        <button class="btn-new" onclick="createNewSession()">+ جديد</button>
+      </div>
+      <div id="sessionsList" class="sessions-list"></div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="container">
+      <header class="topbar">
+        <div class="brand">
+          <span class="dot"></span>
+          <span>AI COUNCIL ARENA</span>
+        </div>
+        <div class="badges">
+          <span class="pill google">Google Gemini</span>
+          <span class="pill anthropic">Anthropic Claude</span>
+          <span class="pill openai">OpenAI GPT</span>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="panel-title">⚙️ إعدادات السيرفر (Render) ومفاتيح النماذج</div>
+        <div class="grid-2">
+          <div>
+            <label>رابط سيرفر Render (Backend URL)</label>
+            <input type="text" id="backendUrl" placeholder="https://ai-council-backend.onrender.com" />
+          </div>
+          <div>
+            <label>مفتاح Tavily Search (اختياري — يوجد بحث مجاني تلقائي)</label>
+            <input type="password" id="tavilyKey" placeholder="tvly-... (اختياري)" />
+          </div>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label>Google Gemini API Key</label>
+            <input type="password" id="geminiKey" placeholder="AIzaSy..." />
+            <input type="text" id="geminiModel" value="gemini-2.5-flash" />
+          </div>
+          <div>
+            <label>Anthropic Claude API Key</label>
+            <input type="password" id="anthropicKey" placeholder="sk-ant-..." />
+            <input type="text" id="anthropicModel" value="claude-3-7-sonnet-latest" />
+          </div>
+          <div>
+            <label>OpenAI API Key</label>
+            <input type="password" id="openaiKey" placeholder="sk-..." />
+            <input type="text" id="openaiModel" value="gpt-4o" />
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">🧠 ذاكرة الجلسة الحالية والحقائق المثبتة</div>
+        <div class="grid-2">
+          <div>
+            <label>معرّف الجلسة (Session ID)</label>
+            <input type="text" id="sessionIdInput" value="project-1" />
+            <div class="controls-row" style="margin-top:4px;">
+              <button class="pill google" style="cursor:pointer;" onclick="loadMemory()">🔄 تحديث</button>
+              <button class="pill anthropic" style="cursor:pointer;" onclick="savePinnedFacts()">💾 حفظ الحقائق</button>
+              <button class="pill" style="cursor:pointer; color:#fca5a5; border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.12);" onclick="clearMemory()">🗑️ مسح الجلسة</button>
+            </div>
+            <small id="memoryInfo" style="display:block; margin-top:8px; color:#94a3b8;"></small>
+          </div>
+          <div>
+            <label>الحقائق المثبتة والقواعد التي لا تُنسى (Pinned Facts)</label>
+            <textarea id="pinnedFactsInput" style="min-height:76px;" placeholder="مثال: اسم المشروع، الميزانية، اللغة، القواعد..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visual Conversation History (Restored on Reload) -->
+      <section id="historyPanel" class="panel" style="display:none;">
+        <div class="panel-title">📜 سجل المحادثة المستعاد</div>
+        <div id="chatLogBox" class="chat-log"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">📎 رفع الملفات والوسائط (حتى 15 ملف + 15 صورة + صوتيات/أغاني)</div>
+        <div class="grid-3">
+          <div class="upload-box">
+            <label>📄 مستندات / أكواد (حتى 15 ملف)</label>
+            <input type="file" id="docsInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json,.py,.js,.ts,.html,.css,.sql" />
+            <small id="docsCount">0 / 15 ملف</small>
+          </div>
+          <div class="upload-box">
+            <label>🖼️ صور (حتى 15 صورة)</label>
+            <input type="file" id="imagesInput" multiple accept="image/*" />
+            <small id="imagesCount">0 / 15 صورة</small>
+          </div>
+          <div class="upload-box">
+            <label>🎵 ملفات صوتية / أغاني (MP3, WAV, M4A)</label>
+            <input type="file" id="audioInput" multiple accept="audio/*" />
+            <small id="audioCount">0 ملف صوتي</small>
+          </div>
+        </div>
+
+        <label>💬 موضوع النقاش أو السؤال للنماذج الثلاثة</label>
+        <textarea id="promptInput" placeholder="اكتب فكرتك، مشكلتك، أو اسأل عن الملفات والصور والأغنية المرفوعة..."></textarea>
+
+        <div class="controls-row">
+          <label class="check-row">
+            <input type="checkbox" id="webSearchToggle" checked />
+            <span>🌐 تفعيل الاتصال بالإنترنت لجلب أحدث الحلول</span>
+          </label>
+
+          <select id="modeSelect">
+            <option value="discuss">🗣️ نقاش مباشر: أنا + النماذج الثلاثة</option>
+            <option value="debate">⚔️ مناظرة بين النماذج (يتناقشون فيما بينهم + خلاصة نهائية)</option>
+          </select>
+
+          <button class="btn-primary" onclick="sendToCouncil()" id="sendBtn">🚀 بدء النقاش الآن</button>
+        </div>
+        <div id="statusText" class="status-text"></div>
+      </section>
+
+      <section id="sourcesPanel" class="panel" style="display:none;">
+        <div class="panel-title">🌐 مصادر الإنترنت الحية</div>
+        <ul id="sourcesList" class="sources-list"></ul>
+      </section>
+
+      <section id="consensusPanel" class="panel consensus-card" style="display:none;">
+        <div class="panel-title">🏆 الخلاصة النهائية المتفق عليها بين النماذج</div>
+        <div id="consensusBox" class="response-body"></div>
+      </section>
+
+      <section id="round1Grid" class="grid-3"></section>
+
+      <section id="debateHeader" class="panel" style="display:none;">
+        <div class="panel-title">⚔️ الجولة الثانية: نقاش النماذج وردودهم على بعضهم البعض</div>
+        <div id="round2Grid" class="grid-3"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
